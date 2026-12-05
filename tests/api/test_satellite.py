@@ -60,6 +60,14 @@ sr, sec = run('satellite', dict(collection='sentinel-1-rtc', aoi_id=aid, date_fr
 b = sr['summary']['bands']
 R.check('SAR Sentinel-1 VV/VH ค่าบวก (backscatter)', b['vv']['min'] > 0 and b['vh']['min'] > 0, f'{sec:.0f} วิ · VV เฉลี่ย {b["vv"]["mean"]:.3f}')
 
+lr, sec = run('satellite', dict(collection='modis-15A2H-061', aoi_id=aid, date_from='2025-02-01', date_to='2025-03-31', bands=['Lai_500m'], zoom=8, name='test_lai'))
+lb = lr['summary']['bands']['Lai_500m']
+with rasterio.open(lr['output']) as d:
+    la = d.read(1, masked=True)
+    lnod = d.nodata
+R.check('LAI MODIS: ตัดรหัสพิเศษ 248–255 (กทม. มีเมือง/น้ำ) → ค่า 0–100 · nodata 255', 0 <= lb['min'] and lb['max'] <= 100 and la.max() <= 100 and lnod == 255,
+        f'{sec:.0f} วิ · {lb["valid_pixels"]:,} พิกเซล · {lb["min"]}–{lb["max"]} เฉลี่ย {lb["mean"]:.1f} (×0.1 = LAI)')
+
 e = api('/api/estimate', dict(kind='satellite', params=dict(q, bands=['B04'], zoom=12, aoi_id=[a for a in api('/api/aoi') if a.get('builtin')][0]['id'])))
 R.check('ทั้งประเทศที่ 10 ม. → ปฏิเสธ (ไทล์เกิน)', not e.get('ok'), (e.get('error') or '')[:80])
 e = api('/api/estimate', dict(kind='satellite', params=dict(q, bands=['XX'])))
@@ -85,5 +93,8 @@ names = [c['item'] for c in rv['checks']]
 R.check('ประเมินผลงาน: ตรวจไทล์/เมฆ/แบนด์ ไม่มีปัญหา', not rv['problems'] and 'ไทล์มีภาพครบ' in names, '; '.join(f'{c["item"]}: {c["detail"]}' for c in rv['checks'])[:300])
 hub = ai_tools.t_search_data_hub('sentinel-1', 5)['results'] + ai_tools.t_search_data_hub('viirs nighttime', 8)['results']
 lv = {h['key']: h['access']['level'] for h in hub}
+lai = {h['key']: h for h in ai_tools.t_search_data_hub('leaf area index', 10)['results']}
+R.check('Data hub: LAI MODIS → ดึงในแอปได้ (คีย์ตัวเล็กจับคอลเลกชันตัวใหญ่)', lai.get('pc:modis-15a2h-061', {}).get('satellite_collection') == 'modis-15A2H-061'
+        and lai['pc:modis-15a2h-061']['access']['level'] == 'app', str({k: (v.get('satellite_collection'), v['access']['level']) for k, v in lai.items()})[:300])
 R.check('ป้ายบัญชี/โทเคน: GEE = account · PC ที่ดึงได้ = app', any(k.startswith('gee:') and v == 'account' for k, v in lv.items()) and lv.get('pc:sentinel-1-rtc') == 'app', str(lv)[:300])
 sys.exit(R.done())

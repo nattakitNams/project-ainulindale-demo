@@ -403,6 +403,7 @@ SAT_HINT = {
     'sentinel-1-rtc': ['sar', 'radar', 'sentinel-1', 'flood', 'inundation', 'water', 'น้ำท่วม', 'เรดาร์'],
     'alos-palsar-mosaic': ['palsar', 'l-band', 'sar', 'forest', 'biomass'],
     'modis-13Q1-061': ['ndvi', 'evi', 'vegetation', 'greenness', 'modis'],
+    'modis-15A2H-061': ['lai', 'leaf area', 'leaf area index', 'fpar', 'canopy', 'ดัชนีพื้นที่ใบ', 'พื้นที่ใบ', 'ใบไม้'],
     'cop-dem-glo-30': ['dem', 'elevation', 'terrain', 'slope', 'srtm', 'coastal', 'ความสูง'],
     'esa-worldcover': ['land cover', 'landcover', 'worldcover', 'built', 'built-up', 'urban', 'cropland', 'wetland', 'mangrove', 'การใช้ที่ดิน'],
     'io-lulc-annual-v02': ['land cover', 'lulc', 'built', 'built-up', 'urban', 'urban expansion', 'cropland', 'การใช้ที่ดิน'],
@@ -423,6 +424,7 @@ def t_search_data_hub(query, limit=12):
     + บอกชุดที่ดึงได้ทันทีด้วยเครื่องมือภาพดาวเทียม (satellite_tool)"""
     from . import hub_access, ops_sat
     sat = set(ops_sat.BY_ID)
+    satl = {x.lower(): x for x in sat}                       # คีย์ hub เป็นตัวเล็ก
     words, phrases = _terms(query)
     exp = {w: SYN.get(w, []) for w in words}
     scored = []
@@ -449,7 +451,7 @@ def t_search_data_hub(query, limit=12):
                 license=it.get('lc'), years=it.get('y'), files_app_can_import=it.get('ni') or 0, direct_download_links=it.get('nf') or 0,
                 access=dict(level=lv, detail=why), page=it.get('u'), gee_id=it.get('id') if it.get('s') == 'gee' else None,
                 n_variables=it.get('nv'), resolution_m=it.get('g'), cadence=it.get('cd'), start=it.get('a'), end=it.get('b'), years_with_files=it.get('yl'),
-                satellite_collection=it['k'].split(':', 1)[1] if it.get('s') == 'pc' and it['k'].split(':', 1)[1] in sat else None)
+                satellite_collection=satl.get(it['k'].split(':', 1)[1].lower()) if it.get('s') == 'pc' else None)
            for _, it, lv, why in scored[:int(limit or 12)]]
     res = [{k: v for k, v in x.items() if v not in (None, [], '', 0) or k in ('files_app_can_import',)} for x in res]   # ตัดช่องว่าง → ประหยัดโทเคน
     q = (query or '').lower()

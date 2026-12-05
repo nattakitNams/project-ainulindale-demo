@@ -61,6 +61,11 @@ COLLECTIONS = [
          bands=dict(LST_Day_1km='อุณหภูมิพื้นผิวกลางวัน (ค่า × 0.02 = เคลวิน)', LST_Night_1km='อุณหภูมิพื้นผิวกลางคืน (ค่า × 0.02 = เคลวิน)',
                     QC_Day='คุณภาพกลางวัน', QC_Night='คุณภาพกลางคืน'),
          note='°C = ค่า × 0.02 − 273.15 (ใช้สูตรคำนวณ) · ค่าเฉลี่ยหลายปี: ดึงทีละปีด้วย pick=mean แล้วใช้อนุกรมเวลา (mean/slope)', license='NASA (สาธารณะ)'),
+    dict(id='modis-15A2H-061', name='MODIS LAI/FPAR 8 วัน (ดัชนีพื้นที่ใบ 500 ม.)', kind='index', years='2002–ปัจจุบัน', revisit='8 วัน', native_m=500,
+         cloud=False, vt='density', pick='median', default=['Lai_500m'], valid=(0, 100), nodata=255,
+         bands=dict(Lai_500m='ดัชนีพื้นที่ใบ LAI (ค่า × 0.1 = ม.²/ม.²)', Fpar_500m='สัดส่วนแสงที่พืชดูดซับ FPAR (ค่า × 0.01)',
+                    LaiStdDev_500m='ส่วนเบี่ยงเบน LAI (ค่า × 0.1)', FparStdDev_500m='ส่วนเบี่ยงเบน FPAR (ค่า × 0.01)'),
+         note='LAI = พื้นที่ใบเขียวด้านเดียวต่อพื้นที่ดิน · LAI = ค่า × 0.1 (สูตร "A*0.1") · ค่า 248–255 = รหัสพิเศษ (น้ำ เมือง ไม่มีข้อมูล) ถูกตัดเป็นค่าว่างแล้ว · ใช้ median ไม่ใช้ mean', license='NASA (สาธารณะ)'),
     dict(id='cop-dem-glo-30', name='Copernicus DEM 30 ม. (ความสูงภูมิประเทศ)', kind='dem', years='2011–2015 (ชุดเดียว)', revisit='—', native_m=30,
          cloud=False, vt='density', pick='first', default=['data'], bands=dict(data='ความสูง (ม.)'), note='', license='Copernicus DEM'),
     dict(id='esa-worldcover', name='ESA WorldCover 10 ม. (การใช้ที่ดิน 11 ชั้น)', kind='class', years='2020, 2021', revisit='รายปี', native_m=10,
@@ -273,7 +278,7 @@ def op_satellite(job, P, log):
                 data, alpha = arr[:len(bands)], arr[-1] if arr.shape[0] > len(bands) else None
                 if ds is None:
                     dt = data.dtype.name
-                    nod = 0 if np.issubdtype(data.dtype, np.integer) else -9999.0
+                    nod = c.get('nodata', 0 if np.issubdtype(data.dtype, np.integer) else -9999.0)
                     ds = rasterio.open(outp, 'w', driver='GTiff', width=OW, height=OH, count=len(bands), dtype=dt, crs='EPSG:4326', transform=otr,
                                        nodata=nod, tiled=True, blockxsize=512, blockysize=512, compress='deflate', BIGTIFF='IF_SAFER', SPARSE_OK='TRUE')
                     for i, b in enumerate(bands):
@@ -282,6 +287,9 @@ def op_satellite(job, P, log):
                 ok = alpha > 0 if alpha is not None else np.ones(data.shape[1:], bool)
                 if not np.issubdtype(data.dtype, np.integer):
                     ok &= np.isfinite(data).all(0)
+                if c.get('valid'):                         # ตัดรหัสพิเศษนอกช่วงค่าจริง (เช่น LAI 248–255 = น้ำ/เมือง/ไม่มีข้อมูล)
+                    lo, hi = c['valid']
+                    ok &= ((data >= lo) & (data <= hi)).all(0)
                 if not inside:
                     ttr = from_origin(-180 + tx * size, 90 - ty * size, px, px)
                     ok &= geometry_mask([g], out_shape=ok.shape, transform=ttr, invert=True)

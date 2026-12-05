@@ -30,7 +30,7 @@ def access(it, sat_ids=None):
         return 'account', 'บัญชี Google Earth Engine (ลงทะเบียนฟรี) — ไม่มีไฟล์ตรง ต้องส่งออกจาก GEE เอง'
     if s == 'pc':
         cid = (it.get('k') or '').split(':', 1)[-1]
-        if sat_ids is not None and cid in sat_ids:
+        if sat_ids is not None and cid.lower() in {x.lower() for x in sat_ids}:     # คีย์ hub ตัวเล็ก (modis-11a2-061) · คอลเลกชันตัวใหญ่ (modis-11A2-061)
             return 'app', 'ดึงเข้าแอปได้เลย (เครื่องมือ → ภาพดาวเทียม) ไม่ต้องมีบัญชี'
         return 'open', 'ไม่ต้องมีบัญชี — Planetary Computer ออกโทเคนชั่วคราวให้อัตโนมัติ'
     if it.get('ni'):
